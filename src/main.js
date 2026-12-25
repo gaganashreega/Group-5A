@@ -133,6 +133,13 @@ const translations = {
     orderStatusUpdated: 'Order status updated successfully',
     validProductDetails: 'Please enter valid product details.',
     productAdded: 'Product added successfully!',
+    editProduct: 'Edit',
+    updateProduct: 'Update Product',
+    cancelEdit: 'Cancel',
+    productUpdated: 'Product updated successfully!',
+    deleteProduct: 'Delete',
+    confirmDeleteProduct: 'Delete this product? Any quantity of it in your cart will also be removed.',
+    productDeleted: 'Product deleted successfully.',
     yourOrderStatus: 'Your order status:',
   },
   kn: {
@@ -267,6 +274,13 @@ const translations = {
     orderStatusUpdated: 'ಆರ್ಡರ್ ಸ್ಥಿತಿಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಬದಲಾಯಿಸಲಾಗಿದೆ',
     validProductDetails: 'ದಯವಿಟ್ಟು ಸರಿಯಾದ ಉತ್ಪನ್ನದ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.',
     productAdded: 'ಉತ್ಪನ್ನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ!',
+    editProduct: 'ತಿದ್ದುಪಡಿ',
+    updateProduct: 'ಉತ್ಪನ್ನವನ್ನು ನವೀಕರಿಸಿ',
+    cancelEdit: 'ರದ್ದುಮಾಡಿ',
+    productUpdated: 'ಉತ್ಪನ್ನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ!',
+    deleteProduct: 'ಅಳಿಸಿ',
+    confirmDeleteProduct: 'ಈ ಉತ್ಪನ್ನವನ್ನು ಅಳಿಸಬೇಕೇ? ನಿಮ್ಮ ಚೀಲದಲ್ಲಿರುವ ಇದರ ಪ್ರಮಾಣವೂ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.',
+    productDeleted: 'ಉತ್ಪನ್ನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.',
     yourOrderStatus: 'ನಿಮ್ಮ ಆರ್ಡರ್ ಸ್ಥಿತಿ:',
   },
   hi: {
@@ -401,6 +415,13 @@ const translations = {
     orderStatusUpdated: 'ऑर्डर की स्थिति सफलतापूर्वक अपडेट हुई',
     validProductDetails: 'कृपया उत्पाद की सही जानकारी दर्ज करें।',
     productAdded: 'उत्पाद सफलतापूर्वक जोड़ा गया!',
+    editProduct: 'संपादित करें',
+    updateProduct: 'उत्पाद अपडेट करें',
+    cancelEdit: 'रद्द करें',
+    productUpdated: 'उत्पाद सफलतापूर्वक अपडेट किया गया!',
+    deleteProduct: 'हटाएँ',
+    confirmDeleteProduct: 'क्या इस उत्पाद को हटाना है? कार्ट में इसकी मात्रा भी हटा दी जाएगी।',
+    productDeleted: 'उत्पाद सफलतापूर्वक हटा दिया गया।',
     yourOrderStatus: 'आपके ऑर्डर की स्थिति:',
   },
 }
@@ -472,6 +493,7 @@ const state = {
   trackingOrder: null,
   selectedOrderId: null,
   orderPlaced: null,
+  editingFarmerProductId: null,
   payment: 'cash',
   checkoutSubmitting: false,
   toast: '',
@@ -803,6 +825,10 @@ function adminPage() {
 }
 
 function farmerProductsPage() {
+  const editingProduct = products.find(
+    (product) => product.id === state.editingFarmerProductId && product.isFarmerProduct
+  )
+
   return `
     <main class="content-page">
       <div class="page-heading">
@@ -812,37 +838,38 @@ function farmerProductsPage() {
       </div>
 
       <form class="form-card" id="farmer-product-form">
-        <h2>${t('addNewProduct')}</h2>
+        <h2>${editingProduct ? t('editProduct') : t('addNewProduct')}</h2>
         <label>${t('productName')}
-          <input name="name" required placeholder="${t('products').potatoes[0]}">
+          <input name="name" required placeholder="${t('products').potatoes[0]}" value="${editingProduct ? escapeHtml(editingProduct.name) : ''}">
         </label>
         <label>${t('description')}
-          <textarea name="description"></textarea>
+          <textarea name="description">${editingProduct ? escapeHtml(editingProduct.description || '') : ''}</textarea>
         </label>
         <label>${t('price')} (₹)
-          <input name="price" type="number" min="1" step="0.01" required>
+          <input name="price" type="number" min="1" step="0.01" required value="${editingProduct ? editingProduct.price : ''}">
         </label>
         <label>${t('unit')}
           <select name="unit">
-            <option value="kg">${t('units').kg}</option>
-            <option value="bunch">${t('units').bunch}</option>
-            <option value="dozen">${t('units').dozen}</option>
-            <option value="litre">${t('units').litre}</option>
-            <option value="bag">${t('units').bag}</option>
+            <option value="kg" ${editingProduct?.unit === 'kg' ? 'selected' : ''}>${t('units').kg}</option>
+            <option value="bunch" ${editingProduct?.unit === 'bunch' ? 'selected' : ''}>${t('units').bunch}</option>
+            <option value="dozen" ${editingProduct?.unit === 'dozen' ? 'selected' : ''}>${t('units').dozen}</option>
+            <option value="litre" ${editingProduct?.unit === 'litre' ? 'selected' : ''}>${t('units').litre}</option>
+            <option value="bag" ${editingProduct?.unit === 'bag' ? 'selected' : ''}>${t('units').bag}</option>
           </select>
         </label>
         <label>${t('category')}
           <select name="category">
-            <option value="vegetables">${t('categories').vegetables}</option>
-            <option value="fruits">${t('categories').fruits}</option>
-            <option value="grains">${t('categories').grains}</option>
-            <option value="dairy">${t('categories').dairy}</option>
+            <option value="vegetables" ${editingProduct?.category === 'vegetables' ? 'selected' : ''}>${t('categories').vegetables}</option>
+            <option value="fruits" ${editingProduct?.category === 'fruits' ? 'selected' : ''}>${t('categories').fruits}</option>
+            <option value="grains" ${editingProduct?.category === 'grains' ? 'selected' : ''}>${t('categories').grains}</option>
+            <option value="dairy" ${editingProduct?.category === 'dairy' ? 'selected' : ''}>${t('categories').dairy}</option>
           </select>
         </label>
         <label>${t('availableStock')}
-          <input name="stock" type="number" min="0" step="1" required>
+          <input name="stock" type="number" min="0" step="1" required value="${editingProduct ? editingProduct.stock : ''}">
         </label>
-        <button class="primary-button full-width" type="submit">${t('saveProduct')}</button>
+        <button class="primary-button full-width" type="submit">${editingProduct ? t('updateProduct') : t('saveProduct')}</button>
+        ${editingProduct ? `<button class="text-button full-width" type="button" data-cancel-farmer-edit>${t('cancelEdit')}</button>` : ''}
       </form>
 
       <section class="account-card">
@@ -850,8 +877,12 @@ function farmerProductsPage() {
         ${products.filter(product => product.isFarmerProduct).map(product => `
           <article class="account-order">
             <strong>${escapeHtml(product.name)}</strong>
-            <small>₹${product.price} / ${t('units')[product.unit] || escapeHtml(product.unit)}</small>
+            <small>${money(product.price)} / ${t('units')[product.unit] || escapeHtml(product.unit)}</small>
             <small>${t('stock')}: ${Number(product.stock) || 0}</small>
+            <div class="farmer-product-actions">
+              <button class="text-button" type="button" data-edit-farmer-product="${escapeHtml(product.id)}">${t('editProduct')}</button>
+              <button class="farmer-delete-button" type="button" data-delete-farmer-product="${escapeHtml(product.id)}">${t('deleteProduct')}</button>
+            </div>
           </article>
         `).join('') || `<p>${t('noFarmerProducts')}</p>`}
       </section>
@@ -901,6 +932,32 @@ app.addEventListener('click', (event) => {
     state.toast = ''
     render()
     window.scrollTo(0, 0)
+  } else if (button.dataset.editFarmerProduct) {
+    const product = products.find(
+      (item) => item.id === button.dataset.editFarmerProduct && item.isFarmerProduct
+    )
+    if (!product) return
+
+    state.editingFarmerProductId = product.id
+    render()
+    app.querySelector('#farmer-product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  } else if (button.hasAttribute('data-cancel-farmer-edit')) {
+    state.editingFarmerProductId = null
+    render()
+  } else if (button.dataset.deleteFarmerProduct) {
+    const productIndex = products.findIndex(
+      (item) => item.id === button.dataset.deleteFarmerProduct && item.isFarmerProduct
+    )
+    if (productIndex === -1 || !window.confirm(t('confirmDeleteProduct'))) return
+
+    const [deletedProduct] = products.splice(productIndex, 1)
+    delete state.cart[deletedProduct.id]
+    saveFarmerProducts()
+    saveCart()
+    if (state.editingFarmerProductId === deletedProduct.id) {
+      state.editingFarmerProductId = null
+    }
+    notify(t('productDeleted'))
   } else if (button.dataset.add) {
     const product = products.find((item) => item.id === button.dataset.add)
     if (!product) return
@@ -991,7 +1048,22 @@ app.addEventListener('submit', (event) => {
       return notify(t('validProductDetails'))
     }
 
-    const newProduct = {
+    const existingProduct = products.find(
+      (product) => product.id === state.editingFarmerProductId && product.isFarmerProduct
+    )
+    if (existingProduct) {
+      Object.assign(existingProduct, { name, description, price, unit, category, stock })
+      if (state.cart[existingProduct.id] > stock) {
+        if (stock > 0) state.cart[existingProduct.id] = stock
+        else delete state.cart[existingProduct.id]
+        saveCart()
+      }
+      state.editingFarmerProductId = null
+      saveFarmerProducts()
+      return notify(t('productUpdated'))
+    }
+
+    products.push({
       id: `farmer-${Date.now()}`,
       name,
       description,
@@ -1002,9 +1074,7 @@ app.addEventListener('submit', (event) => {
       icon: '🌱',
       color: 'greens',
       isFarmerProduct: true,
-    }
-
-    products.push(newProduct)
+    })
     saveFarmerProducts()
 
     event.target.reset()

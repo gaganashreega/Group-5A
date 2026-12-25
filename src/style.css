@@ -171,6 +171,11 @@ h1, h2, h3, p { margin-top: 0; }
 .order-status-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .order-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .account-order .text-button { font-size: 11px; }
+.farmer-product-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.farmer-product-actions .text-button, .farmer-delete-button { padding: 4px 0; font-size: 11px; }
+.farmer-product-actions .text-button { color: var(--green); }
+.farmer-delete-button { border: 0; color: #9a5147; background: transparent; }
+.farmer-delete-button:hover { color: #71362f; }
 .order-details { margin: 14px 0 0; padding: 17px; border-radius: 8px; background: #f7faf6; }
 .order-details h3 { margin: 0 0 13px; color: var(--green-dark); font: 600 17px var(--serif); }
 .order-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
