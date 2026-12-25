@@ -444,16 +444,36 @@ const orderStatusKeys = [
 ]
 
 const storedLanguage = localStorage.getItem('local-agri-mark-language')
+function loadSavedCart() {
+  try {
+    const savedCart = JSON.parse(localStorage.getItem('local-agri-mark-cart') || '{}')
+    if (!savedCart || typeof savedCart !== 'object' || Array.isArray(savedCart)) return {}
+
+    return Object.fromEntries(
+      Object.entries(savedCart).filter(([id, quantity]) => {
+        const product = products.find((item) => item.id === id)
+        return product &&
+          Number.isInteger(quantity) &&
+          quantity > 0 &&
+          quantity <= availableStock(product)
+      })
+    )
+  } catch {
+    return {}
+  }
+}
+
 const state = {
   language: translations[storedLanguage] ? storedLanguage : 'en',
   page: 'shop',
   category: 'all',
-  cart: {},
+  cart: loadSavedCart(),
   orders: JSON.parse(localStorage.getItem('local-agri-mark-orders') || '[]'),
   trackingOrder: null,
   selectedOrderId: null,
   orderPlaced: null,
   payment: 'cash',
+  checkoutSubmitting: false,
   toast: '',
 }
 const app = document.querySelector('#app')
@@ -470,6 +490,37 @@ function escapeHtml(value) {
 
 function money(amount) {
   return `${t('currency')}${amount.toFixed(2)}`
+}
+
+function availableStock(product) {
+  if (!product || !Object.prototype.hasOwnProperty.call(product, 'stock')) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const stock = Number(product.stock)
+  return Number.isInteger(stock) && stock >= 0 ? stock : 0
+}
+
+function saveCart() {
+  localStorage.setItem('local-agri-mark-cart', JSON.stringify(state.cart))
+}
+
+function refreshFarmerStock() {
+  try {
+    const savedProducts = JSON.parse(
+      localStorage.getItem('local-agri-mark-farmer-products') || '[]'
+    )
+    if (!Array.isArray(savedProducts)) return
+
+    for (const savedProduct of savedProducts) {
+      const product = products.find((item) => item.id === savedProduct.id)
+      if (product && Number.isInteger(savedProduct.stock) && savedProduct.stock >= 0) {
+        product.stock = savedProduct.stock
+      }
+    }
+  } catch {
+    // Keep the current in-memory product stock if saved product data is invalid.
+  }
 }
 
 function statusKey(order) {
@@ -851,18 +902,45 @@ app.addEventListener('click', (event) => {
     render()
     window.scrollTo(0, 0)
   } else if (button.dataset.add) {
-    state.cart[button.dataset.add] = (state.cart[button.dataset.add] || 0) + 1
+    const product = products.find((item) => item.id === button.dataset.add)
+    if (!product) return
+
+    const currentQuantity = state.cart[product.id] || 0
+    const stock = availableStock(product)
+    if (currentQuantity >= stock) {
+      notify(`${t('stock')}: ${stock}`)
+      return
+    }
+
+    state.cart[product.id] = currentQuantity + 1
+    saveCart()
     notify(t('added'))
   } else if (button.dataset.category) {
     state.category = button.dataset.category
     render()
   } else if (button.dataset.quantity) {
     const id = button.dataset.quantity
-    state.cart[id] = Math.max(0, (state.cart[id] || 0) + Number(button.dataset.change))
+    const product = products.find((item) => item.id === id)
+    if (!product) return
+
+    const change = Number(button.dataset.change)
+    const currentQuantity = state.cart[id] || 0
+    const nextQuantity = change > 0
+      ? Math.min(currentQuantity + change, availableStock(product))
+      : Math.max(0, currentQuantity + change)
+
+    if (change > 0 && nextQuantity === currentQuantity) {
+      notify(`${t('stock')}: ${availableStock(product)}`)
+      return
+    }
+
+    state.cart[id] = nextQuantity
     if (!state.cart[id]) delete state.cart[id]
+    saveCart()
     notify(t('cartUpdated'))
   } else if (button.dataset.remove) {
     delete state.cart[button.dataset.remove]
+    saveCart()
     render()
   } else if (button.dataset.track) {
     state.trackingOrder = state.orders.find((order) => order.id === button.dataset.track) || null
@@ -935,12 +1013,29 @@ app.addEventListener('submit', (event) => {
 
   if (event.target.id === 'checkout-form') {
     event.preventDefault()
+    if (state.checkoutSubmitting) return
+
     const formData = new FormData(event.target)
     const name = String(formData.get('name') || '').trim()
     const phone = String(formData.get('phone') || '').trim()
     const address = String(formData.get('address') || '').trim()
     if (!name || !phone || !address) return notify(t('requiredFields'))
     if (!/^[+\d\s()-]{7,20}$/.test(phone)) return notify(t('phoneInvalid'))
+
+    refreshFarmerStock()
+    const stockIssue = products.find((product) => {
+      const quantity = state.cart[product.id] || 0
+      return quantity > 0 && quantity > availableStock(product)
+    })
+    if (stockIssue) {
+      notify(`${t('stock')}: ${availableStock(stockIssue)}`)
+      return
+    }
+
+    state.checkoutSubmitting = true
+    const submitButton = event.target.querySelector('[type="submit"]')
+    if (submitButton) submitButton.disabled = true
+
     const order = {
       id: `AGRI-${Math.floor(100000 + Math.random() * 900000)}`,
       name, phone, address,
@@ -960,8 +1055,10 @@ app.addEventListener('submit', (event) => {
     state.orderPlaced = order
     state.trackingOrder = order
     state.cart = {}
+    saveCart()
     state.page = 'success'
     render()
+    state.checkoutSubmitting = false
     window.scrollTo(0, 0)
   }
   if (event.target.id === 'tracking-form') {
